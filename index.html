@@ -133,14 +133,6 @@ h1.title{font-size:clamp(22px,2.4vw,30px);padding:6px 22px}
 .mchip{font:inherit;font-weight:800;font-size:12.5px;border:0;border-radius:999px;padding:6px 12px;cursor:pointer;color:#3a2416;background-color:#e6d3a6;background-image:var(--w-tile);background-size:168px 168px;box-shadow:0 2px 5px rgba(60,35,15,.2)}
 .mchip[aria-pressed="true"]{color:#fff4e2;background-color:#8e3a20;background-image:var(--w-accent)}
 .mchip[aria-pressed="true"]::before{content:"✓ "}
-/* mode photo */
-.modal{position:fixed;inset:0;background:rgba(40,24,12,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
-.modal[hidden]{display:none}
-.mbox{background-color:#f5eedb;background-image:var(--w-card);background-size:168px 168px;border-radius:24px;padding:20px 22px;width:min(600px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(30,15,5,.4)}
-.mbox h2{margin:0;font-size:22px;font-weight:800;color:#3a2416}
-.mhint{margin:0;font-size:14px;color:#3a2416;line-height:1.45;min-height:4.4em}
-.mrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-#pmCanvas{align-self:center;max-width:100%;max-height:58vh;width:auto;height:auto;border-radius:14px;background:#e9dcbc;cursor:crosshair;touch-action:none}
 /* barres de défilement masquées */
 html,body,.panel,.tabs{scrollbar-width:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar,.panel::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
@@ -154,7 +146,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.panel::-webkit-scrollbar,.tabs:
   <nav class="tabs" id="tabs" aria-label="Parties du masque"></nav>
   <div class="left">
     <div class="stage"><div id="preview" role="img" aria-label="Aperçu du masque"></div>
-    <div class="row"><button class="pill" id="random">Au hasard</button><button class="pill" id="photoBtn">Depuis une photo</button>
+    <div class="row"><button class="pill" id="random">Au hasard</button>
       <div class="menu-wrap"><button class="pill primary" id="expBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="expMenu">Exporter</button>
         <div class="menu" id="expMenu" role="menu" hidden>
           <button role="menuitem" id="exPng">PNG avec fond</button>
@@ -175,13 +167,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.panel::-webkit-scrollbar,.tabs:
     <div class="adj" id="adj" hidden></div>
   </div>
 </div>
-<div class="modal" id="pm" hidden role="dialog" aria-modal="true" aria-labelledby="pmTitle"><div class="mbox">
-<h2 id="pmTitle">Ton visage en masque</h2>
-<p class="mhint" id="pmHint">Importe une photo de face, bien éclairée. Elle reste sur ton appareil et n'est envoyée nulle part.</p>
-<div class="mrow"><button class="pill" id="pmPick">Choisir une photo</button><input type="file" id="pmFile" accept="image/*" hidden></div>
-<canvas id="pmCanvas" width="520" height="520" hidden></canvas>
-<div class="mrow"><button class="pill" id="pmReset" hidden>Replacer les points</button><button class="pill primary" id="pmGo" disabled>Créer le masque</button><button class="pill" id="pmClose">Fermer</button></div>
-</div></div>
 <div class="frieze" aria-hidden="true"></div>
 <script>
 const MATS={noir:{l:'Noir de charbon',b:'#2b231e',s:'#120e0b',h:'#54443a',hole:'#efe9dc'},bois:{l:'Bois',b:'#8b5b37',s:'#4f2f1a',h:'#b5844f',hole:'#140f0b'},tukula:{l:'Tukula',b:'#9a3a22',s:'#5a1c10',h:'#c4643f',hole:'#140f0b'},kaolin:{l:'Kaolin',b:'#e6dfd0',s:'#a99c86',h:'#fbf8f2',hole:'#2a221c'}};
@@ -480,79 +465,6 @@ expBtn.addEventListener('click',e=>{e.stopPropagation();const open=expMenu.hidde
 expMenu.addEventListener('click',e=>{if(e.target.closest('button'))closeMenu();});
 document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap'))closeMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!expMenu.hidden){closeMenu();expBtn.focus();}});
-
-
-
-/* ===== Mode photo : détection automatique si possible, sinon points à la main ===== */
-(function(){
-const pm=$('pm'),cv=$('pmCanvas'),cx2=cv.getContext('2d'),hint=$('pmHint'),go=$('pmGo'),reset=$('pmReset');
-const KEYS=['top','chin','eyeL','eyeR','browL','browR','nose','mouth','mouthL','mouthR','cheekL','cheekR','jawL','jawR'];
-const STEPS=['le haut du front (racine des cheveux)','le bas du menton','le centre de ton œil gauche','le centre de ton œil droit','le milieu de ton sourcil gauche','le milieu de ton sourcil droit','le bout du nez','le centre de la bouche','le coin gauche de la bouche','le coin droit de la bouche','le bord gauche du visage, au niveau des pommettes','le bord droit du visage, au niveau des pommettes','l’angle gauche de la mâchoire','l’angle droit de la mâchoire'];
-let img=null,fit=null,pts={},extra=null,auto=false;
-const open=()=>{pm.hidden=false;$('pmPick').focus();};
-const close=()=>{pm.hidden=true;$('photoBtn').focus();};
-$('photoBtn').addEventListener('click',open);$('pmClose').addEventListener('click',close);
-pm.addEventListener('click',e=>{if(e.target===pm)close();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pm.hidden)close();});
-$('pmPick').addEventListener('click',()=>$('pmFile').click());
-const nextStep=()=>KEYS.find(k=>!pts[k]);
-function draw(){if(!img)return;cx2.fillStyle='#e9dcbc';cx2.fillRect(0,0,cv.width,cv.height);cx2.drawImage(img,fit.x,fit.y,fit.w,fit.h);
-KEYS.forEach((k,i)=>{const p=pts[k];if(!p)return;cx2.beginPath();cx2.arc(p.x,p.y,8,0,Math.PI*2);cx2.fillStyle='#8e3a20';cx2.fill();cx2.lineWidth=2;cx2.strokeStyle='#fff4e2';cx2.stroke();cx2.fillStyle='#fff4e2';cx2.font='bold 11px Nunito, sans-serif';cx2.textAlign='center';cx2.textBaseline='middle';cx2.fillText(String(i+1),p.x,p.y+0.5);});}
-function updHint(){const k=nextStep();go.disabled=!!k;reset.hidden=!img;
-if(!k)hint.textContent=auto?'Visage détecté ! Tu peux créer ton masque, ou replacer les points à la main.':'Tous les points sont placés. Tu peux créer ton masque.';
-else hint.textContent=`Point ${KEYS.indexOf(k)+1} sur ${KEYS.length} : clique sur ${STEPS[KEYS.indexOf(k)]}.`;}
-cv.addEventListener('click',e=>{if(!img)return;const k=nextStep();if(!k)return;const r=cv.getBoundingClientRect(),sx=cv.width/r.width;pts[k]={x:(e.clientX-r.left)*sx,y:(e.clientY-r.top)*sx};auto=false;extra=null;draw();updHint();});
-reset.addEventListener('click',()=>{pts={};auto=false;extra=null;draw();updHint();});
-async function detectAuto(){const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const withT=(pr,ms)=>Promise.race([pr,new Promise((_,r)=>setTimeout(()=>r(new Error('délai')),ms))]);
-const mod=await withT(import(V+'/vision_bundle.mjs'),7000);
-const fsr=await withT(mod.FilesetResolver.forVisionTasks(V+'/wasm'),7000);
-const fl=await withT(mod.FaceLandmarker.createFromOptions(fsr,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:1}),9000);
-const res=fl.detect(img);if(!res.faceLandmarks||!res.faceLandmarks.length)throw new Error('aucun visage');return res.faceLandmarks[0];}
-$('pmFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const url=URL.createObjectURL(f),im=new Image();
-im.onload=async()=>{img=im;const W2=520,s2=Math.min(W2/im.width,W2/im.height);cv.width=Math.round(im.width*s2);cv.height=Math.round(im.height*s2);fit={x:0,y:0,w:im.width*s2,h:im.height*s2};cv.hidden=false;pts={};extra=null;auto=false;draw();
-hint.textContent='Recherche du visage…';go.disabled=true;
-try{const L=await detectAuto();const P2=i=>({x:L[i].x*fit.w,y:L[i].y*fit.h}),avg=(a,b)=>({x:(P2(a).x+P2(b).x)/2,y:(P2(a).y+P2(b).y)/2});
-pts={top:P2(10),chin:P2(152),eyeL:avg(33,133),eyeR:avg(362,263),browL:P2(105),browR:P2(334),nose:P2(1),mouth:avg(13,14),mouthL:P2(61),mouthR:P2(291),cheekL:P2(234),cheekR:P2(454),jawL:P2(172),jawR:P2(397)};extra={eyeTL:P2(159),eyeBL:P2(145),eyeTR:P2(386),eyeBR:P2(374),cL1:P2(33),cL2:P2(133),cR1:P2(362),cR2:P2(263),bOL:P2(70),bOR:P2(300),bIL:P2(55),bIR:P2(285),alL:P2(129),alR:P2(358),lipT:P2(0),lipB:P2(17),in1:P2(13),in2:P2(14),chL:P2(148),chR:P2(377),topL:P2(103),topR:P2(332)};auto=true;}
-catch(err){pts={};auto=false;hint.textContent='';}
-draw();updHint();if(!auto)hint.textContent='La détection automatique n’est pas disponible ici, place les points à la main. '+hint.textContent;};
-im.src=url;});
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),cl=v=>Math.max(-4,Math.min(4,Math.round(v)));
-go.addEventListener('click',()=>{const p=pts,X=extra,Hf=dist(p.top,p.chin),Wc=dist(p.cheekL,p.cheekR);if(!Hf||!Wc)return;
-const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),eyeM=mid(p.eyeL,p.eyeR),browM=mid(p.browL,p.browR),k=1.5;
-const ratio=Hf/Wc,ey=(eyeM.y-p.top.y)/Hf,ed=dist(p.eyeL,p.eyeR)/Wc,ny=(p.nose.y-p.top.y)/Hf,my=(p.mouth.y-p.top.y)/Hf;
-const jaw=dist(p.jawL,p.jawR)/Wc,browGap=(eyeM.y-browM.y)/Hf,noseLen=(p.nose.y-eyeM.y)/Hf,mouthW=dist(p.mouthL,p.mouthR)/Wc;
-const eyeOpen=X?((dist(X.eyeTL,X.eyeBL)/dist(X.cL1,X.cL2))+(dist(X.eyeTR,X.eyeBR)/dist(X.cR1,X.cR2)))/2:null;
-const browArch=X?((X.bOL.y+X.bIL.y)/2-p.browL.y+(X.bOR.y+X.bIR.y)/2-p.browR.y)/2/Hf:null;
-const noseW=X?dist(X.alL,X.alR)/Wc:null,lipT=X?dist(X.lipT,X.lipB)/dist(p.mouthL,p.mouthR):null,mOpen=X?dist(X.in1,X.in2)/Math.max(1,dist(X.lipT,X.lipB)):0;
-const chinW=X?dist(X.chL,X.chR)/Wc:jaw*0.42,topW=X?dist(X.topL,X.topR)/Wc:null;
-let forme='ovale';if(ratio>1.55)forme='long';else if(jaw>0.88)forme=ratio<1.3?'carre':'rect';else if(jaw<0.72)forme=ratio>1.38?'pointu':'losange';else if(ratio<1.25)forme='dome';
-const sommet=topW!==null?(topW>0.82?'carre':topW<0.68?'rond':'forme'):((forme==='rect'||forme==='carre')?'carre':(forme==='long'||forme==='pointu')?'rond':'forme');
-const menton=(jaw<0.68||chinW<0.22)?'pointu':chinW>0.36?'creux':'forme';
-const relief=browGap<0.07?'front':(browArch!==null?browArch>0.017:browGap>0.1)?'arcades':'aucun';
-const yeux=eyeOpen===null?'mi_clos':eyeOpen<0.2?'fente_vide':eyeOpen<0.28?'mi_clos':eyeOpen<0.36?'amande_pleine':'rond_vide';
-const sourcils=relief!=='aucun'?'aucun':(browArch!==null&&browArch>0.013)?'incise':'relief';
-const nez=noseLen>0.26?'long':noseLen<0.18?'court':(noseW!==null&&noseW>0.33)?'bloc':'arete';
-let bouche=mOpen>0.3?(mouthW>0.44?'grande':'entrouverte'):mouthW<0.33?'petite':'levres';
-if(lipT!==null&&lipT<0.2&&bouche==='levres')bouche='percee';
-const q=v=>v===null||v===undefined?'-':(Math.round(v*100)/100).toFixed(2);
-const sig=[ratio,ey,ed,ny,my,jaw,browGap,noseLen,mouthW,eyeOpen,browArch,noseW,lipT,mOpen,chinW,topW].map(q).join('|');
-let h=2166136261;for(let i=0;i<sig.length;i++){h^=sig.charCodeAt(i);h=Math.imul(h,16777619);}h=h>>>0;
-const R=rng(h),pk=a=>a[Math.floor(R()*a.length)];
-const matiere=pk(['noir','noir','bois','bois','tukula','kaolin']);
-const oreilles=ratio<1.32?pk(['arrondie','carree','aucune']):pk(['aucune','aucune','arrondie','pointue']);
-const dents=(bouche==='grande'||bouche==='entrouverte'||bouche==='percee'||bouche==='avancee')?pk(['carrees','carrees','limees','deux']):'aucune';
-const dk=Object.keys(CATS.find(c=>c.k==='details').o),details=[];const nd=pk([1,1,2,2,0]);let g2=0;
-while(details.length<nd&&g2++<40){const m=pk(dk);if(details.includes(m))continue;if(CHEEK.includes(m)&&details.some(x=>CHEEK.includes(x)))continue;details.push(m);}
-const orn=[];const no=pk([1,1,2,0]);if(no>0)orn.push(ratio>1.45?pk(['crete','cornes','crete']):ratio<1.3?pk(['halo','cornes']):pk(TOPS));
-const others=['scie','arete_frontale','anneaux'];let g3=0;while(orn.length<no&&g3++<20){const m=pk(others);if(!orn.includes(m))orn.push(m);}
-if(orn.includes('anneaux')&&oreilles==='aucune'&&R()<0.5)orn.splice(orn.indexOf('anneaux'),1);
-P={forme,matiere,sommet,menton,relief,yeux,sourcils,nez,bouche,dents,oreilles,details,orn,adj:{faceW:cl((1.4-ratio)/0.05*k/2),faceH:cl((ratio-1.4)/0.05*k/2),eyeY:cl((ey-0.40)/0.025*k),eyeX:cl((ed-0.42)/0.045*k),noseY:cl((ny-0.62)/0.02*k/2),mouthY:cl((my-0.76)/0.02*k/2),mouthS:cl((mouthW-0.38)/0.03*k/2)}};
-seed=h;
-refresh(true);close();const L=c=>CATS.find(x=>x.k===c).o[P[c]].toLowerCase();
-const Lm=(c,arr)=>arr.length?arr.map(v=>CATS.find(x=>x.k===c).o[v].toLowerCase()).join(', '):'aucun';
-status.textContent=`Masque créé${auto?' (détection automatique)':''} : ${L('forme')}, ${L('matiere')}, sommet ${L('sommet')}, menton ${L('menton')}, relief ${L('relief')}, yeux ${L('yeux')}, nez ${L('nez')}, bouche ${L('bouche')}, oreilles ${L('oreilles')}, marques : ${Lm('details',P.details)}, ornements : ${Lm('orn',P.orn)}.`;});
-})();
 </script>
 </body>
 </html>
