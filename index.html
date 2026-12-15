@@ -140,6 +140,52 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.panel::-webkit-scrollbar,.tabs:
 h1.title{justify-self:stretch;width:100%}
 .menu{top:auto;bottom:0;left:calc(100% + 10px);right:auto}
 @media (max-width:860px){.menu{bottom:calc(100% + 8px);left:auto;right:0}}
+/* téléphones et petites tablettes : aperçu toujours visible, onglets défilants, options qui défilent */
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (hover:none){.tile:hover{transform:none}}
+@media (max-width:860px),(max-height:559px) and (orientation:landscape){
+html{height:100%;height:100dvh}
+body{height:100%;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
+.frieze{flex:none;height:10px!important;background-size:80px 10px!important}
+.wrap{flex:1;min-height:0;width:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));row-gap:8px}
+h1.title{order:1;font-size:19px;padding:5px 12px;border-radius:14px}
+.left{order:2;min-height:0}
+.tabs{order:3}
+.panel{order:4}
+.stage{display:grid;grid-template-columns:auto auto;grid-template-rows:1fr auto;justify-content:center;align-items:center;column-gap:20px;row-gap:6px;padding:10px 16px;border-radius:24px;outline-offset:-6px}
+#preview{grid-row:1/3;height:clamp(140px,30dvh,280px);width:auto;max-width:none;aspect-ratio:2/3}
+.stage .row{flex-direction:column;align-items:stretch;gap:8px}
+.stage .status{grid-column:2;font-size:12px;max-width:150px}
+.status:empty{display:none}
+.menu{top:calc(100% + 8px);bottom:auto;left:auto;right:0}
+.tabs{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:4px 6px;gap:2px;border-radius:20px;outline-offset:-4px}
+.tab{scroll-snap-align:center;min-width:60px;padding:5px 6px;font-size:11px}
+.tab > svg{width:22px;height:22px}
+.panel{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 12px 16px;border-radius:24px;outline-offset:-6px}
+.head{margin:0 4px 10px}
+.head h2{font-size:17px}
+.opts,.opts[data-cat="details"]{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))!important;gap:8px}
+.opts[data-cat="forme"] .tile .im,.opts[data-cat="orn"] .tile .im{aspect-ratio:1}
+.tile .lb{font-size:11.5px;min-height:2.2em}
+.adj{margin-top:14px;padding:12px 2px 2px!important;gap:10px;border-top:2px dashed #d3bf92}
+.adj-row{grid-template-columns:minmax(64px,auto) 40px 1fr 40px;gap:10px}
+.mark-chips .al{min-width:0;width:100%}
+}
+/* téléphone à l'horizontale : aperçu à gauche, choix à droite */
+@media (max-height:559px) and (orientation:landscape){
+.frieze{display:none}
+.wrap{max-width:none;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+h1.title{display:none}
+.left{grid-column:1;grid-row:1/3}
+.stage{height:100%;grid-template-columns:auto;grid-template-rows:minmax(0,1fr) auto auto;padding:10px}
+#preview{grid-row:auto;height:calc(100dvh - 96px);min-height:120px}
+.stage .row{flex-direction:row;flex-wrap:nowrap}
+.stage .status{grid-column:auto}
+.pill{padding:9px 14px}
+.menu{top:auto;bottom:0;left:calc(100% + 10px);right:auto}
+.tabs{grid-column:2;grid-row:1}
+.panel{grid-column:2;grid-row:2}
+}
 @media (prefers-reduced-motion:reduce){#preview.pop > svg{animation:none}.tile{transition:none}}
 </style>
 </head>
@@ -395,9 +441,9 @@ else if(cat==='relief')vb=sq(b.reg.relief,1.02);
 else if(cat==='details')vb=sq(b.reg.visage,1);
 else{vb=sq(b.reg[cat==='dents'?'bouche':cat],cat==='sourcils'?1.0:0.82);}
 return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><rect x="-200" y="-200" width="600" height="700" fill="${bg}"/>${b.body}</svg>`;}
-function renderTabs(){tabsEl.innerHTML='';CATS.forEach(c=>{const b=document.createElement('button');b.className='tab';b.setAttribute('aria-pressed',c.k===cur);
+function renderTabs(){const sl=tabsEl.scrollLeft;tabsEl.innerHTML='';CATS.forEach(c=>{const b=document.createElement('button');b.className='tab';b.setAttribute('aria-pressed',c.k===cur);
 b.innerHTML=`<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[c.k]}</svg><span>${c.l}</span>`;
-b.addEventListener('click',()=>{cur=c.k;renderTabs();renderOpts();});tabsEl.appendChild(b);});}
+b.addEventListener('click',()=>{cur=c.k;renderTabs();renderOpts();document.querySelector('.panel').scrollTop=0;const on=tabsEl.querySelector('[aria-pressed="true"]');if(on&&tabsEl.scrollWidth>tabsEl.clientWidth)on.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});});tabsEl.appendChild(b);});tabsEl.scrollLeft=sl;}
 function renderOpts(){const c=CATS.find(x=>x.k===cur);$('optTitle').textContent=c.l;
 $('optHint').textContent=c.multi?'Plusieurs choix possibles':(cur==='dents'&&!OPEN.includes(P.bouche)?'Choisir des dents ouvre la bouche':'');
 optsEl.innerHTML='';optsEl.dataset.cat=cur;
