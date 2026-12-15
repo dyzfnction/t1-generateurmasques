@@ -136,6 +136,9 @@ h1.title{font-size:clamp(22px,2.4vw,30px);padding:6px 22px}
 /* barres de défilement masquées */
 html,body,.panel,.tabs{scrollbar-width:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar,.panel::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+/* titre aussi large que la barre d'onglets, menu d'export ouvert vers le haut */
+h1.title{justify-self:stretch;width:100%}
+.menu{top:auto;bottom:calc(100% + 8px);left:auto;right:0}
 @media (prefers-reduced-motion:reduce){#preview.pop > svg{animation:none}.tile{transition:none}}
 </style>
 </head>
